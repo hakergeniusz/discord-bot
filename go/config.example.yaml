@@ -1,0 +1,5 @@
+# Copy to config.yaml (repo root or go/) - same schema as the Python bot.
+prefix: "!"
+admins:
+  - 123456789
+  - 987654321

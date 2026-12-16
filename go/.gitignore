@@ -1,0 +1,5 @@
+/bot
+discord-bot-go
+*.test
+.env
+config.yaml
