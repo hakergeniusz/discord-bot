@@ -1,0 +1,33 @@
+# Copyright (c) 2025-present hakergeniusz
+# SPDX-License-Identifier: BSD-3-Clause
+# Go rewrite container. Build from the REPOSITORY ROOT:
+#   podman build -f go/Containerfile -t discord-bot-go .
+# Runtime binary needs config.yaml mounted at /app/config.yaml and
+# DISCORD_BOT_TOKEN / GEMINI_API_KEY in the environment.
+
+FROM docker.io/library/golang:1.26-alpine AS bot-build
+WORKDIR /src
+COPY go/go.mod go/go.sum ./
+RUN go mod download
+COPY go/ ./
+RUN CGO_ENABLED=0 go build -trimpath -o /bot ./cmd/bot
+
+FROM docker.io/library/rust:1.82-alpine AS yt-build
+RUN apk add --no-cache gcc musl-dev git
+WORKDIR /src
+RUN git clone --depth 1 --branch v0.6.2 https://github.com/hakergeniusz/yt-dlp-rs.git .
+RUN cargo build --release && cp target/release/yt-dlp-rs /yt-dlp-rs
+
+FROM docker.io/library/alpine:3.22
+LABEL org.opencontainers.image.title="discord-bot-go"
+LABEL org.opencontainers.image.description="Yet Another Shitly Made Discord Bot (Go rewrite)."
+LABEL org.opencontainers.image.licenses="BSD-3-Clause"
+RUN apk add --no-cache ffmpeg ca-certificates
+RUN adduser -D -u 10001 bot
+WORKDIR /app
+COPY --from=bot-build /bot /app/bot
+COPY --from=yt-build /yt-dlp-rs /usr/local/bin/yt-dlp-rs
+COPY go/config.example.yaml /app/config.example.yaml
+USER bot
+ENV YT_DLP_BIN=/usr/local/bin/yt-dlp-rs
+CMD ["/app/bot"]
